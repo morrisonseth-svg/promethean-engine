@@ -4,7 +4,7 @@
  "frame_w": 128,
  "frame_h": 128,
  "frames": 10,
- "fps": 16,
+ "fps": 18,
  "loop": false,
  "pivot": [
   64,
@@ -20,6 +20,6 @@
   "E",
   "SE"
  ],
- "hit_frame": 5,
+ "hit_frame": 4,
  "ppm": 40.0
 }

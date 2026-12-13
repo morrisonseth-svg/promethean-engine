@@ -4,7 +4,7 @@ import bpy, math, rig, mhrig
 from rig import sin
 SPEC = dict(anims={"idle": dict(frames=8, fps=8, loop=True),
                    "walk": dict(frames=8, fps=12, loop=True),
-                   "attack": dict(frames=10, fps=16, loop=False, hit_frame=5)})
+                   "attack": dict(frames=10, fps=18, loop=False, hit_frame=4)})
 HEIGHT = 2.4
 
 def _shell(src, name, mat, push, keep_groups=None, min_w=0.5, solid=0.0, open_front=None, face_open=False):
@@ -52,16 +52,16 @@ def build():
     others = [ms[k] for k in ("helper-tights", "helper-l-eye", "helper-r-eye")]
     mhrig.skin(arm, body, others)
     A = lambda n, **k: mhrig.model_rot(arm, n, **k)
-    A("ua_l", y=34 if v == "E" else 42, x=12); A("ua_r", y=-34 if v == "E" else -42, x=12); A("fa_l", y=4, x=-4); A("fa_r", y=-4, x=-4)
+    A("ua_l", y=39 if v == "E" else 42, x=12); A("ua_r", y=-39 if v == "E" else -42, x=12); A("fa_l", y=4, x=-4); A("fa_r", y=-4, x=-4)
     mhrig.twist(arm, "fa_l", 70); mhrig.twist(arm, "fa_r", -70)
     pb = arm.pose.bones
     # 8 ft, long-limbed, big hands, head slightly small for the frame: proportions via bone scale, uniform per bone
     if v == "E":  # classical ideal: upright, ~8 heads tall, broad shoulders, narrow waist, long legs
-        pb["spine"].scale = (0.94, 1.04, 0.96); pb["chest"].scale = (1.16, 1.14, 1.16)
-        pb["neck"].scale = (0.95, 1.0, 0.95); pb["head"].scale = (0.82, 0.82, 0.82)
+        pb["spine"].scale = (0.94, 1.1, 0.96); pb["chest"].scale = (1.16, 1.12, 1.16)
+        pb["neck"].scale = (1.05, 0.85, 1.05); pb["head"].scale = (0.86, 0.86, 0.86)
         mhrig.model_loc(arm, "sh_l", (0.22, 0, 0.05)); mhrig.model_loc(arm, "sh_r", (-0.22, 0, 0.05))
         for sd in "lr":
-            pb["ua_" + sd].scale = (1.05, 1.0, 1.05); pb["th_" + sd].scale = (1.08, 1.06, 1.08); pb["sn_" + sd].scale = (1.0, 1.04, 1.0)
+            pb["ua_" + sd].scale = (1.05, 1.0, 1.05); pb["th_" + sd].scale = (1.1, 1.0, 1.1); pb["sn_" + sd].scale = (1.0, 1.0, 1.0)
     elif v == "D":
         A("spine", x=10); A("chest", x=26); A("neck", x=-8); A("head", x=-22)
         pb["spine"].scale = (1.12, 1.15, 1.0); pb["chest"].scale = (1.4, 1.3, 1.25)
@@ -73,7 +73,7 @@ def build():
         pb["chest"].scale = (1.14, 1.1, 1.14); pb["head"].scale = (0.86, 0.86, 0.86); pb["neck"].scale = (1.2, 1.0, 1.2)
         for sd in "lr": pb["hand_" + sd].scale = (1.2, 1.2, 1.2)
     bpy.context.view_layer.update()
-    mhrig.fist(arm, "l"); mhrig.fist(arm, "r")
+    mhrig.fist(arm, "l", 0.4 if v == "E" else 1.0); mhrig.fist(arm, "r", 0.4 if v == "E" else 1.0)
     mhrig.bake_rest(arm, [body] + others)
     _smooth_shoulders(body)
     bpy.data.objects.remove(ms.pop("helper-tights"))  # helpers don't follow the muscle morph; use a body shell
@@ -115,10 +115,10 @@ def _corpse_skin():
     """Pale marble corpse skin with faint grey-violet lividity patches and greenish mottling."""
     mt = bpy.data.materials.new("cr_corpse"); mt.use_nodes = True; nt = mt.node_tree; b = nt.nodes["Principled BSDF"]
     b.inputs["Roughness"].default_value = 0.42
-    nz = nt.nodes.new("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = 2.2; nz.inputs["Detail"].default_value = 6
+    nz = nt.nodes.new("ShaderNodeTexNoise"); nz.inputs["Scale"].default_value = 1.4; nz.inputs["Detail"].default_value = 8
     r = nt.nodes.new("ShaderNodeValToRGB"); e = r.color_ramp.elements
-    e[0].position = 0.35; e[0].color = (0.17, 0.14, 0.17, 1); e[1].position = 0.62; e[1].color = (0.33, 0.32, 0.27, 1)
-    e.new(0.5).color = (0.24, 0.25, 0.19, 1)
+    e[0].position = 0.4; e[0].color = (0.13, 0.1, 0.13, 1); e[1].position = 0.58; e[1].color = (0.33, 0.32, 0.27, 1)
+    e.new(0.49).color = (0.2, 0.22, 0.15, 1)
     nt.links.new(nz.outputs["Fac"], r.inputs["Fac"]); nt.links.new(r.outputs["Color"], b.inputs["Base Color"])
     return mt
 
@@ -162,6 +162,10 @@ def _hair(arm, hair, body, tied=False):
     o.modifiers.clear(); o.data.materials.clear(); o.data.materials.append(hair)
     o.modifiers.new("arm", "ARMATURE").object = arm; d = o.modifiers.new("push", "DISPLACE"); d.strength = 0.07
     o.modifiers.new("sol", "SOLIDIFY").thickness = 0.04
+    # solid underlayer so gaps between strands read as hair mass, not stripes
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, location=(0, cy + 0.32 * H, zlo + 0.25 * H))
+    u = bpy.context.active_object; u.scale = (0.42 * H, 0.2 * H, 0.62 * H); u.rotation_euler = (0.2, 0, 0)
+    u.data.materials.append(hair); bpy.ops.object.shade_smooth(); _bone_obj(u, arm, "head")
     roots = [v for v in scalp if v.co.y > cy - 0.05 * H] or scalp
     for v in random.sample(roots, min(120, len(roots))):
         p0 = v.co + v.normal * 0.06; out = Vector((v.normal.x, max(v.normal.y, 0.15), 0)).normalized() * 0.6
@@ -170,7 +174,7 @@ def _hair(arm, hair, body, tied=False):
             pts = [p0, p0 + Vector((0, 0.25 * H, 0.02 * H)), Vector((0, cy + 0.5 * H, zlo + 0.45 * H)), Vector((0, cy + 0.62 * H, zlo - 0.25 * H))]
         else:
             pts = [p0, p0 + out * 0.18 * H + Vector((0, 0, 0.03 * H)), p0 + out * 0.3 * H - Vector((0, 0, 0.35 * L)), p0 + out * 0.36 * H - Vector((0, 0, L))]
-        cu = bpy.data.curves.new("strand", "CURVE"); cu.dimensions = "3D"; cu.bevel_depth = 0.11; cu.bevel_resolution = 1
+        cu = bpy.data.curves.new("strand", "CURVE"); cu.dimensions = "3D"; cu.extrude = 0.16; cu.bevel_depth = 0.035; cu.bevel_resolution = 1; cu.twist_mode = "MINIMUM"
         sp = cu.splines.new("NURBS"); sp.points.add(len(pts) - 1); sp.use_endpoint_u = True; sp.order_u = 3
         for i, q in enumerate(pts): sp.points[i].co = (q.x, q.y, q.z, 1); sp.points[i].radius = 1.0 - 0.75 * i / (len(pts) - 1)
         so = bpy.data.objects.new("strand", cu); bpy.context.scene.collection.objects.link(so); cu.materials.append(hair)
@@ -195,26 +199,26 @@ def pose_idle(r, t):
     b = sin(t)
     r.r("hips", y=-2, z=-6); r.r("spine", y=1); r.r("chest", x=-2 + 1.5 * b, y=2, z=8); r.r("neck", x=-4); r.r("head", x=-3, z=-12 + 2 * b)
     r.r("th_r", y=-3); r.r("sn_r", x=2); r.r("th_l", x=-10, y=8, z=-10); r.r("sn_l", x=18); r.r("ft_l", x=-6)
-    r.r("ua_r", x=-2 + b, y=-4); r.r("fa_r", x=-12)
-    r.r("ua_l", x=4 + b, y=5); r.r("fa_l", x=-22)
+    r.r("ua_r", x=-1 + b, y=-2); r.r("fa_r", x=-5)
+    r.r("ua_l", x=3 + b, y=2); r.r("fa_l", x=-9)
     r.t("hips", x=0.03, z=-0.01 * (b + 1))
 
 def pose_walk(r, t):
+    """Upright, long purposeful stride; chest proud, counter-swinging arms."""
     s1 = sin(t)
-    r.t("hips", z=-0.04 * abs(sin(t, 1, 0.25)) - 0.02); r.r("hips", z=8 * s1); r.r("chest", z=-14 * s1, x=8); r.r("neck", x=6)
+    r.t("hips", z=-0.035 * abs(sin(t, 1, 0.25)) - 0.01); r.r("hips", z=7 * s1); r.r("chest", z=-11 * s1, x=-2); r.r("head", z=4 * s1)
     for s, sg in (("l", 1), ("r", -1)):
         sw = sg * s1
-        r.r("th_" + s, x=-26 * sw); r.r("sn_" + s, x=max(0, 40 * sin(t, 1, 0.25 if sg > 0 else 0.75)) + 5)
-        r.r("ft_" + s, x=-10 * sw)
-        r.r("ua_" + s, x=20 * sw, y=sg * 3); r.r("fa_" + s, x=-10 - 12 * max(0, -sw))
+        r.r("th_" + s, x=-30 * sw); r.r("sn_" + s, x=max(0, 48 * sin(t, 1, 0.25 if sg > 0 else 0.75)) + 4); r.r("ft_" + s, x=-8 * sw)
+        r.r("ua_" + s, x=20 * sw, y=sg * 2); r.r("fa_" + s, x=-10 - 8 * max(0, -sw))
 
 def pose_attack(r, t):
-    """Two-fisted overhead hammer smash. Windup frames 0-3, impact on 5, recover 6-9."""
-    if t < 0.4: k = t / 0.4; w, s = k * k * (3 - 2 * k), 0
-    elif t < 0.55: k = (t - 0.4) / 0.15; w, s = 1 - k, k
-    else: k = (t - 0.55) / 0.45; w, s = 0, (1 - k) ** 2
-    r.r("chest", x=6 - 14 * w + 30 * s); r.r("spine", x=-6 * w + 12 * s); r.r("neck", x=8 - 6 * w)
-    for sd, sx in (("l", 1), ("r", -1)):
-        r.r("ua_" + sd, x=-140 * w - 45 * s, y=sx * (-12 * w - 10 * s)); r.r("fa_" + sd, x=-30 * w - 15 * s)
-    r.r("th_l", x=-20 * s); r.r("sn_l", x=28 * s); r.r("th_r", x=10 * s); r.r("sn_r", x=22 * s)
-    r.t("hips", z=0.03 * w - 0.12 * s, y=-0.06 * s)
+    """Fast right cross: load (frames 0-2), snap through (3-4, impact on 4), recover (5-9)."""
+    if t < 0.25: k = t / 0.25; w, s = k * k * (3 - 2 * k), 0
+    elif t < 0.4: k = (t - 0.25) / 0.15; w, s = 1 - k, k
+    else: k = (t - 0.4) / 0.6; w, s = 0, (1 - k) ** 2
+    r.r("hips", z=18 * w - 28 * s); r.r("spine", z=8 * w - 12 * s); r.r("chest", x=4 + 10 * s, z=14 * w - 22 * s)
+    r.r("ua_r", x=-55 * w - 88 * s, y=-10 * w + 8 * s, z=-25 * w); r.r("fa_r", x=-120 * w - 15 * s)        # rear hand fires
+    r.r("ua_l", x=-50 + 20 * s, y=-10); r.r("fa_l", x=-110 + 10 * s)                                     # lead hand guards
+    r.r("th_l", x=-24 - 14 * s); r.r("sn_l", x=20 + 6 * s); r.r("th_r", x=10 + 14 * s); r.r("sn_r", x=14)
+    r.r("ft_r", x=-12 * s); r.t("hips", y=-0.18 * s, z=-0.06 - 0.03 * s); r.r("head", x=6 * s)
