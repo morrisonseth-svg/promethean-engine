@@ -22,3 +22,9 @@ About 2.5 minutes for everything on 4 CPU cores (Cycles, CPU only).
 
 ## Add an asset
 Copy `assets/barrel.py` (prop) or `assets/twitcher.py` (humanoid via `_humanoid.py`), set `SPEC`, write the pose functions, run the build. Grafts are meant to be runtime overlays/glows in Godot, not new sheets.
+
+## Humanoids on the MakeHuman base (Dec 13 quality pass)
+`pipeline/mhrig.py` imports the CC0 MakeHuman base mesh, builds a skeleton from its joint helpers, auto-weights it,
+re-proportions it (pose-bone scale, baked to rest) and drops the arms from A-pose. Clothes are shells of the body
+pushed out along normals (`creature._shell`). `assets/creature.py` and `assets/twitcher.py` show the pattern.
+`_humanoid.py` (primitive mannequin) is kept for quick blockouts. Stitch-hound is still primitive-built.

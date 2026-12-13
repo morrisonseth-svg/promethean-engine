@@ -1,7 +1,7 @@
 """Pack rendered frames into sprite sheets (rows = directions, cols = frames) + JSON sidecar.
 python3 pack_sheets.py <render_dir> <asset_id> <dest_dir> [--colors N]"""
 import sys, os, json
-from PIL import Image
+from PIL import Image, ImageFilter
 src, aid, dest = sys.argv[1], sys.argv[2], sys.argv[3]
 colors = int(sys.argv[sys.argv.index("--colors") + 1]) if "--colors" in sys.argv else 0
 spec = json.load(open(os.path.join(src, aid, "spec.json")))
@@ -13,7 +13,7 @@ for name, a in spec["anims"].items():
     for di, d in enumerate(dirs):
         for f in range(n):
             im = Image.open(os.path.join(src, aid, name, "%s_%02d.png" % (d, f))).convert("RGBA")
-            im = im.resize((F, F), Image.LANCZOS)
+            im = im.resize((F, F), Image.LANCZOS).filter(ImageFilter.UnsharpMask(radius=1, percent=70, threshold=2))
             sheet.paste(im, (f * F, di * F))
     if colors:  # optional era-style palette crush, keeps alpha
         a_ch = sheet.getchannel("A").point(lambda v: 255 if v > 96 else 0)

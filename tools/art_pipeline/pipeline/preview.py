@@ -20,8 +20,8 @@ def floor(w, h, seed=2):
 W, H = 1024, 560
 scene = floor(W, H)
 place = [("coffin", "idle", "S", 0, 300, 250), ("barrel", "idle", "S", 0, 700, 200), ("barrel", "idle", "S", 0, 745, 228),
-         ("twitcher", "attack", "SW", 3, 640, 330), ("stitchhound", "walk", "W", 2, 420, 390),
-         ("creature", "attack", "SE", 2, 520, 300)]
+         ("twitcher", "attack", "SW", 4, 640, 330), ("stitchhound", "walk", "W", 2, 420, 390),
+         ("creature", "attack", "SE", 4, 520, 300)]
 for aid, an, d, f, x, y in sorted(place, key=lambda p: p[5]):
     if os.path.exists(f"{D}/{aid}/{an}.png"): scene.alpha_composite(frame(aid, an, d, f), (x - 64, y - 112))
 scene = scene.resize((W, H), Image.NEAREST)
@@ -45,3 +45,10 @@ for a in chars:
                 frames.append(g.convert("RGB").resize((F * 8, F), Image.NEAREST))
 frames[0].save(OUT.replace(".png", ".gif"), save_all=True, append_images=frames[1:], duration=90, loop=0)
 print("PREVIEW", OUT)
+# 3x close-up of the hero frames
+picks = [("creature", "idle", "S", 0), ("creature", "walk", "SW", 2), ("creature", "attack", "SE", 3), ("creature", "attack", "SE", 5),
+         ("twitcher", "idle", "SW", 0), ("twitcher", "attack", "SE", 4), ("stitchhound", "attack", "SW", 5)]
+cu = Image.new("RGBA", (F * len(picks), F), (24, 22, 20, 255))
+for i, p in enumerate(picks):
+    if os.path.exists(f"{D}/{p[0]}/{p[1]}.png"): cu.alpha_composite(frame(*p), (i * F, 0))
+cu.crop((0, 8, cu.width, F)).resize((cu.width * 2, (F - 8) * 2), Image.NEAREST).save(OUT.replace(".png", "_closeup.png"))

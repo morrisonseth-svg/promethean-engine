@@ -40,7 +40,7 @@ def _lights():
         l = bpy.data.lights.new(name, "SUN"); l.energy = energy; l.color = col; l.angle = math.radians(8)
         o = bpy.data.objects.new(name, l); bpy.context.scene.collection.objects.link(o)
         o.rotation_euler = Euler([math.radians(a) for a in rot])
-    sun("key", (50, 0, -20), 2.6, (1.0, 0.78, 0.55))
+    sun("key", (50, 0, -20), 3.3, (1.0, 0.78, 0.55))
     sun("rim", (-60, 0, 200), 4.0, (0.55, 0.7, 1.0))
     sun("fill", (70, 0, 120), 0.5, (0.6, 0.6, 0.7))
 
