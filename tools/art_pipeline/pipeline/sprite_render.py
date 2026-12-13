@@ -11,6 +11,9 @@ asset_id, out = argv[0], argv[1]
 quick = "--quick" in argv
 only = argv[argv.index("--anim") + 1] if "--anim" in argv else None
 if quick: rig.CFG["samples"] = 8
+if "--ss" in argv: rig.CFG["supersample"] = int(argv[argv.index("--ss") + 1])
+only_dirs = argv[argv.index("--dirs") + 1].split(",") if "--dirs" in argv else None
+max_frames = int(argv[argv.index("--frames") + 1]) if "--frames" in argv else None
 
 mod = importlib.import_module(asset_id)
 sc = rig.reset()
@@ -22,8 +25,9 @@ for name, a in spec["anims"].items():
     if only and name != only: continue
     d = os.path.join(out, asset_id, name); os.makedirs(d, exist_ok=True)
     for di, dn in enumerate(dirs):
+        if only_dirs and dn not in only_dirs: continue
         r.root.rotation_euler.z = rig.dir_yaw(di) + math.radians(spec.get("yaw_offset", 0))
-        for f in range(a["frames"]):
+        for f in range(min(a["frames"], max_frames or 999)):
             r.reset()
             getattr(mod, "pose_" + name)(r, f / a["frames"])
             sc.render.filepath = os.path.join(d, "%s_%02d.png" % (dn, f))

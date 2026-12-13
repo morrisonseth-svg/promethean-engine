@@ -13,6 +13,9 @@ for s in "lr":
               ("fa_" + s, s + "-elbow", s + "-hand", "ua_" + s), ("hand_" + s, s + "-hand", s + "-hand-2", "fa_" + s),
               ("th_" + s, s + "-upper-leg", s + "-knee", "hips"), ("sn_" + s, s + "-knee", s + "-ankle", "th_" + s),
               ("ft_" + s, s + "-ankle", s + "-foot-1", "sn_" + s)]
+    for f in range(1, 6):
+        BONES += [("f%d%s_%s" % (f, seg, s), "%s-finger-%d-%d" % (s, f, i), "%s-finger-%d-%d" % (s, f, i + 1),
+                   "hand_" + s if seg == "a" else "f%d%s_%s" % (f, chr(ord(seg) - 1), s)) for i, seg in ((1, "a"), (2, "b"), (3, "c"))]
 KEEP = ("body", "helper-tights", "helper-skirt", "helper-hair", "helper-l-eye", "helper-r-eye")
 
 def _sel(objs, active):
@@ -20,8 +23,24 @@ def _sel(objs, active):
     for o in objs: o.select_set(True)
     bpy.context.view_layer.objects.active = active
 
-def load():
-    bpy.ops.wm.obj_import(filepath=OBJ, use_split_groups=True)
+def morphed_obj(targets):
+    """Write a copy of base.obj with MakeHuman .target offsets applied: targets = [(file, weight)]."""
+    off = {}
+    for f, w in targets:
+        for ln in open(os.path.join(HERE, "..", "thirdparty", "makehuman", "targets", f)):
+            if ln[:1].isdigit():
+                i, x, y, z = ln.split(); i = int(i); o = off.get(i, (0, 0, 0))
+                off[i] = (o[0] + w * float(x), o[1] + w * float(y), o[2] + w * float(z))
+    out, vi = [], 0
+    for ln in open(OBJ):
+        if ln.startswith("v "):
+            x, y, z = map(float, ln.split()[1:4]); o = off.get(vi, (0, 0, 0)); vi += 1
+            ln = "v %f %f %f\n" % (x + o[0], y + o[1], z + o[2])
+        out.append(ln)
+    path = "/tmp/mh_morphed_%d.obj" % os.getpid(); open(path, "w").writelines(out); return path
+
+def load(targets=()):
+    bpy.ops.wm.obj_import(filepath=morphed_obj(targets) if targets else OBJ, use_split_groups=True)
     J, meshes = {}, {}
     for o in list(bpy.data.objects):
         if o.type != "MESH": continue
@@ -62,6 +81,22 @@ def model_rot(arm, name, x=0, y=0, z=0, base=None):
     pb = arm.pose.bones[name]; R = arm.data.bones[name].matrix_local.to_3x3()
     Q = Euler((math.radians(x), math.radians(y), math.radians(z))).to_matrix()
     pb.rotation_mode = "QUATERNION"; pb.rotation_quaternion = (R.inverted() @ Q @ R).to_quaternion()
+
+def axis_rot(arm, name, axis, deg):
+    """Rotate bone about an armature-space axis (post-multiplied onto its current pose)."""
+    pb = arm.pose.bones[name]; R = arm.data.bones[name].matrix_local.to_3x3()
+    Q = Quaternion(Vector(axis).normalized(), math.radians(deg)).to_matrix()
+    pb.rotation_mode = "QUATERNION"; pb.rotation_quaternion = pb.rotation_quaternion @ (R.inverted() @ Q @ R).to_quaternion()
+
+def fist(arm, side, amount=1.0):
+    """Curl fingers of hand `side` into a fist (bake into rest, or call per frame)."""
+    B = arm.data.bones
+    across = B["f5a_" + side].head_local - B["f2a_" + side].head_local
+    for f in range(1, 6):
+        for seg, ang in (("a", 25 if f == 1 else 0), ("b", 80), ("c", 80)):
+            n = "f%d%s_%s" % (f, seg, side); d = B[n].tail_local - B[n].head_local
+            ax = d.cross(across) if f > 1 else d.cross(B["hand_" + side].tail_local - B["hand_" + side].head_local)
+            axis_rot(arm, n, ax * (1 if side == "l" else -1), ang * amount)
 
 def model_loc(arm, name, v):
     pb = arm.pose.bones[name]; R = arm.data.bones[name].matrix_local.to_3x3()
