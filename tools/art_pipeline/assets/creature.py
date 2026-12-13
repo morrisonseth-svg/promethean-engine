@@ -31,12 +31,13 @@ def _shell(src, name, mat, push, keep_groups=None, min_w=0.5, solid=0.0, open_fr
     return o
 
 import os
-VARIANT = os.environ.get("CREATURE_VARIANT", "A")
+from mathutils import Vector
+VARIANT = os.environ.get("CREATURE_VARIANT", "D")
 
 def build():
     """A = bare-chested brawler, B = torn shirt + waistcoat, hair tied back, C = hooded short mantle."""
     v = VARIANT; m = rig.mat
-    skin = m("cr_skin", (0.3, 0.24, 0.12), rough=0.5, noise=0.35)
+    skin = m("cr_skin", (0.26, 0.21, 0.11), rough=0.5, noise=0.45)
     hair = m("cr_hair", (0.012, 0.011, 0.013), rough=0.5)
     breech = m("cr_breech", (0.075, 0.06, 0.045), rough=0.9, noise=0.5)
     linen = m("cr_linen", (0.4, 0.38, 0.33), rough=0.95, noise=0.6)
@@ -55,9 +56,16 @@ def build():
     mhrig.twist(arm, "fa_l", 70); mhrig.twist(arm, "fa_r", -70)
     pb = arm.pose.bones
     # 8 ft, long-limbed, big hands, head slightly small for the frame: proportions via bone scale, uniform per bone
-    pb["chest"].scale = (1.14, 1.1, 1.14); pb["head"].scale = (0.86, 0.86, 0.86); pb["neck"].scale = (1.2, 1.0, 1.2)
-    for sd in "lr":
-        pb["hand_" + sd].scale = (1.2, 1.2, 1.2)
+    if v == "D":
+        A("spine", x=10); A("chest", x=26); A("neck", x=-8); A("head", x=-22)
+        pb["spine"].scale = (1.12, 1.15, 1.0); pb["chest"].scale = (1.4, 1.3, 1.25)
+        pb["neck"].scale = (1.25, 0.6, 1.25); pb["head"].scale = (0.6, 0.6, 0.6)
+        for sd in "lr":
+            pb["ua_" + sd].scale = (1.15, 1.05, 1.15); pb["fa_" + sd].scale = (1.25, 1.12, 1.25); pb["hand_" + sd].scale = (0.82, 0.85, 0.82)
+            pb["th_" + sd].scale = (1.15, 0.85, 1.15); pb["sn_" + sd].scale = (1.05, 0.95, 1.05)
+    else:
+        pb["chest"].scale = (1.14, 1.1, 1.14); pb["head"].scale = (0.86, 0.86, 0.86); pb["neck"].scale = (1.2, 1.0, 1.2)
+        for sd in "lr": pb["hand_" + sd].scale = (1.2, 1.2, 1.2)
     bpy.context.view_layer.update()
     mhrig.fist(arm, "l"); mhrig.fist(arm, "r")
     mhrig.bake_rest(arm, [body] + others)
@@ -66,7 +74,7 @@ def build():
     for e in ("helper-l-eye", "helper-r-eye"): ms[e].data.materials.clear(); ms[e].data.materials.append(eye)
     B = {b.name: (b.head_local.copy(), b.tail_local.copy()) for b in arm.data.bones}
     hands = {"hand_l", "hand_r"} | {b for b in B if b[0] == "f" and b[1].isdigit()}
-    _shell(body, "wraps", m("cr_wrap", (0.2, 0.17, 0.13), rough=0.95, noise=0.7), 0.035, hands, 0.5)              # rag-wrapped fists (brawler)
+    _shell(body, "wraps", m("cr_wrap", (0.13, 0.1, 0.07), rough=0.95, noise=0.7), 0.02, hands, 0.5)              # rag-wrapped fists (brawler)
     _shell(body, "boots", boot, 0.1, {"sn_l", "sn_r", "ft_l", "ft_r"}, 0.45)
     if v == "B":
         _shell(body, "shirt", linen, 0.07, {"hips", "spine", "chest", "sh_l", "sh_r"}, 0.5)
@@ -76,7 +84,21 @@ def build():
         _shell(body, "hood", wool, 0.34, {"head", "neck"}, 0.3, solid=0.05, open_front=0.0, face_open=True)
     if v != "C":
         _hair(arm, hair, body, tied=(v == "B"))
-    _stitches(arm, stitch, B, bare=(v != "B"))
+    if v == "D":
+        glow = m("cr_galv", (0.3, 0.6, 1.0), emit=((0.45, 0.75, 1.0), 14.0))
+        _stitches(arm, glow, B, bare=True)
+        iron = m("cr_iron", (0.12, 0.11, 0.1), rough=0.5, metal=0.9)
+        for sd in "lr":
+            h, t = B["fa_" + sd]
+            for f, r in ((0.72, 0.55), (0.86, 0.5)):
+                bpy.ops.mesh.primitive_cylinder_add(radius=r, depth=0.28, vertices=12, location=h.lerp(t, f))
+                o = bpy.context.active_object; o.rotation_euler = (t - h).to_track_quat("Z", "Y").to_euler()
+                o.data.materials.append(iron); _bone_obj(o, arm, "fa_" + sd)
+            for k in range(3):  # broken chain links
+                bpy.ops.mesh.primitive_torus_add(major_radius=0.13, minor_radius=0.04, location=t + Vector((0, 0.12 * k, -0.25 - 0.22 * k)), rotation=(0, 1.57 * (k % 2), 0))
+                o = bpy.context.active_object; o.data.materials.append(iron); _bone_obj(o, arm, "fa_" + sd)
+    else:
+        _stitches(arm, stitch, B, bare=(v != "B"))
     root = rig.empty("root"); arm.parent = root
     k = HEIGHT / (B["head"][1].z - J["ground"].z + 0.3)
     arm.scale = (k, k, k); arm.location = (0, 0, -J["ground"].z * k)
@@ -113,14 +135,15 @@ def _hair(arm, hair, body, tied=False):
     o.modifiers.clear(); o.data.materials.clear(); o.data.materials.append(hair)
     o.modifiers.new("arm", "ARMATURE").object = arm; d = o.modifiers.new("push", "DISPLACE"); d.strength = 0.07
     o.modifiers.new("sol", "SOLIDIFY").thickness = 0.04
-    for v in random.sample(scalp, min(220, len(scalp))):
+    roots = [v for v in scalp if v.co.y > cy - 0.05 * H] or scalp
+    for v in random.sample(roots, min(120, len(roots))):
         p0 = v.co + v.normal * 0.06; out = Vector((v.normal.x, max(v.normal.y, 0.15), 0)).normalized() * 0.6
         L = H * (random.uniform(1.5, 2.0) if not tied else 0.5)
         if tied:  # swept back to a tail at the nape
             pts = [p0, p0 + Vector((0, 0.25 * H, 0.02 * H)), Vector((0, cy + 0.5 * H, zlo + 0.45 * H)), Vector((0, cy + 0.62 * H, zlo - 0.25 * H))]
         else:
             pts = [p0, p0 + out * 0.18 * H + Vector((0, 0, 0.03 * H)), p0 + out * 0.3 * H - Vector((0, 0, 0.35 * L)), p0 + out * 0.36 * H - Vector((0, 0, L))]
-        cu = bpy.data.curves.new("strand", "CURVE"); cu.dimensions = "3D"; cu.bevel_depth = 0.07; cu.bevel_resolution = 1
+        cu = bpy.data.curves.new("strand", "CURVE"); cu.dimensions = "3D"; cu.bevel_depth = 0.11; cu.bevel_resolution = 1
         sp = cu.splines.new("NURBS"); sp.points.add(len(pts) - 1); sp.use_endpoint_u = True; sp.order_u = 3
         for i, q in enumerate(pts): sp.points[i].co = (q.x, q.y, q.z, 1); sp.points[i].radius = 1.0 - 0.75 * i / (len(pts) - 1)
         so = bpy.data.objects.new("strand", cu); bpy.context.scene.collection.objects.link(so); cu.materials.append(hair)
@@ -128,7 +151,7 @@ def _hair(arm, hair, body, tied=False):
 
 def _stitches(arm, mat, J, bare=True):
     def ring(loc, r, bone, rot=(0, 0, 0), sc=(1, 1, 1)):
-        bpy.ops.mesh.primitive_torus_add(location=loc, major_radius=r, minor_radius=0.03, rotation=rot)
+        bpy.ops.mesh.primitive_torus_add(location=loc, major_radius=r, minor_radius=0.05, rotation=rot)
         o = bpy.context.active_object; o.scale = sc; o.data.materials.append(mat); _bone_obj(o, arm, bone)
     n, nt = J["neck"]; ring(n.lerp(nt, 0.45), 0.6, "neck")
     for sd in "lr":
@@ -141,13 +164,12 @@ def _stitches(arm, mat, J, bare=True):
         o = bpy.context.active_object; o.rotation_euler = (0.12, 0, 0); o.data.materials.append(mat); _bone_obj(o, arm, "chest")
 
 def pose_idle(r, t):
-    """Brawler's guard: knees bent, weight forward, fists up, breathing and bouncing on the balls of the feet."""
+    """Heavy, hunched, arms hanging low and loose; slow deep breathing, slight sway, fingers twitching current."""
     b = sin(t)
-    r.t("hips", z=-0.08 - 0.015 * (b + 1)); r.r("hips", z=-15); r.r("chest", x=14 + 2 * b, z=10); r.r("neck", x=-6); r.r("head", x=-4, z=5)
-    r.r("ua_l", x=-30 - 3 * b, y=-12); r.r("fa_l", x=-105)
-    r.r("ua_r", x=-12 - 3 * b, y=12); r.r("fa_r", x=-115)
-    r.r("th_l", x=-22, y=6); r.r("sn_l", x=26); r.r("ft_l", x=-4)
-    r.r("th_r", x=-2, y=-8); r.r("sn_r", x=20); r.r("ft_r", x=-14)
+    r.t("hips", z=-0.06 - 0.012 * (b + 1)); r.r("chest", x=3 * b); r.r("head", x=-3 * b, z=5 * sin(t, 1, 0.3))
+    for s, sx in (("l", 1), ("r", -1)):
+        r.r("ua_" + s, x=-10 + 3 * b, y=sx * -6); r.r("fa_" + s, x=-14 - 4 * b)
+        r.r("th_" + s, x=-16, y=sx * 8); r.r("sn_" + s, x=22); r.r("ft_" + s, x=-6)
 
 def pose_walk(r, t):
     s1 = sin(t)
