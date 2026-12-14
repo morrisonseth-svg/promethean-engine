@@ -1,0 +1,25 @@
+{
+ "id": "creature",
+ "anim": "attack",
+ "frame_w": 256,
+ "frame_h": 256,
+ "frames": 10,
+ "fps": 18,
+ "loop": false,
+ "pivot": [
+  128,
+  224
+ ],
+ "directions": [
+  "S",
+  "SW",
+  "W",
+  "NW",
+  "N",
+  "NE",
+  "E",
+  "SE"
+ ],
+ "hit_frame": 4,
+ "ppm": 80.0
+}

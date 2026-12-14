@@ -1,0 +1,25 @@
+{
+ "id": "creature",
+ "anim": "walk",
+ "frame_w": 256,
+ "frame_h": 256,
+ "frames": 8,
+ "fps": 12,
+ "loop": true,
+ "pivot": [
+  128,
+  224
+ ],
+ "directions": [
+  "S",
+  "SW",
+  "W",
+  "NW",
+  "N",
+  "NE",
+  "E",
+  "SE"
+ ],
+ "hit_frame": null,
+ "ppm": 80.0
+}

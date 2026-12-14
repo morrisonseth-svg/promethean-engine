@@ -1,0 +1,25 @@
+{
+ "id": "creature",
+ "anim": "grab",
+ "frame_w": 256,
+ "frame_h": 256,
+ "frames": 8,
+ "fps": 14,
+ "loop": false,
+ "pivot": [
+  128,
+  224
+ ],
+ "directions": [
+  "S",
+  "SW",
+  "W",
+  "NW",
+  "N",
+  "NE",
+  "E",
+  "SE"
+ ],
+ "hit_frame": 3,
+ "ppm": 80.0
+}
