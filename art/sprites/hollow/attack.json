@@ -4,7 +4,7 @@
  "frame_w": 128,
  "frame_h": 128,
  "frames": 8,
- "fps": 12,
+ "fps": 16,
  "loop": false,
  "pivot": [
   64,
