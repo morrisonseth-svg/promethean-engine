@@ -212,6 +212,56 @@ def hub():
     T.render(os.path.join(OUT, 'hub_loop.wav'), 4.5, 0.45)
 
 
-act1()
-hub()
+
+
+# ------------------------------------------------------------------- boss
+# Crazed Victor: pipe-organ fury, anvil hits, driving 8ths. C minor, 126 bpm, 16 bars.
+def organ(freq, dur):
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    x = sum(a * signal.square(2 * np.pi * freq * r * t, 0.5 if r == 1 else 0.3)
+            for r, a in [(0.5, .5), (1, 1), (2, .5), (3, .25), (4, .2)])
+    return lp(x, 2600, 2) * adsr(n, 0.02, 0.08)
+
+
+def anvil(f=1800):
+    return bell(f, 0.6) * 0.6 + np.concatenate([np.random.default_rng(3).standard_normal(400) * np.exp(-np.arange(400) / 60), np.zeros(int(0.6 * SR) - 400)]) * 0.4
+
+
+def boss():
+    T = Track(16, 126, 4.0)
+    b = T.beat
+    prog = [[48, 51, 55], [44, 48, 51], [46, 50, 53], [43, 47, 50]]  # Cm Ab Bb G
+    for bar in range(16):
+        ch = prog[(bar // 2) % 4]
+        if bar % 2 == 0:
+            for k, m in enumerate(ch):
+                T.add(bar * 4, organ(mtof(m), 8 * b), [-0.4, 0, 0.4][k], 0.12)
+            T.add(bar * 4, organ(mtof(ch[0] - 24), 8 * b), 0, 0.12)
+        for e in range(8):  # driving bass 8ths
+            T.add(bar * 4 + e * 0.5, bowed(mtof(ch[0] - 12), 0.5 * b, 1200) * 2.0, 0, 0.22)
+        for q in (0, 1.5, 2, 3.5) if bar >= 2 else (0,):
+            T.add(bar * 4 + q, drum(80, 42, 0.5, 0.3), 0, 0.8)
+        if bar >= 2:
+            T.add(bar * 4 + 1, drum(200, 120, 0.25, 1.0), 0.1, 0.45)
+            T.add(bar * 4 + 3, drum(200, 120, 0.25, 1.0), 0.1, 0.45)
+        if bar % 4 == 3:
+            T.add(bar * 4 + 3, anvil(), 0.5, 0.3)
+            T.add(bar * 4 + 3.5, anvil(1500), -0.5, 0.3)
+    # frantic harpsichord 16ths from bar 8
+    for bar in range(8, 16):
+        ch = prog[(bar // 2) % 4]
+        notes = [ch[0] + 24, ch[1] + 24, ch[2] + 24, ch[1] + 24]
+        for s in range(16):
+            T.add(bar * 4 + s * 0.25, pluck(mtof(notes[s % 4] + (12 if s % 8 == 0 else 0)), 0.4, 0.7), 0.4, 0.15)
+    T.render(os.path.join(OUT, 'boss_loop.wav'), 2.0, 0.25)
+
+
+if len(sys.argv) > 2 and sys.argv[2] == 'boss':
+    boss()
+
+else:
+    act1()
+    hub()
+    boss()
 print('done')

@@ -22,6 +22,7 @@ const TUNE := {
 	&"ui_back": [-8.0, 0.02, 0.05],
 }
 const MUSIC_DB := -9.0
+const MUSIC_TRIM := {&"boss_loop": -3.0}  ## per-track level match (dB)
 
 var _cache := {}        # id -> Array[AudioStream]
 var _last := {}         # id -> last play time (s)
@@ -37,6 +38,11 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_make_bus("SFX", true)
 	_make_bus("Music", false)
+	# Duck music under combat SFX so hits punch through (sidechain compressor).
+	var duck := AudioEffectCompressor.new()
+	duck.sidechain = &"SFX"; duck.threshold = -24.0; duck.ratio = 4.0
+	duck.attack_us = 2000.0; duck.release_ms = 180.0
+	AudioServer.add_bus_effect(AudioServer.get_bus_index("Music"), duck)
 	for i in POOL:
 		var p := AudioStreamPlayer.new(); p.bus = &"SFX"; add_child(p); _players.append(p)
 	_music_a = _music_player(); _music_b = _music_player()
@@ -79,16 +85,19 @@ func music(id: StringName, fade: float = 1.5) -> void:
 	var s: AudioStream = load(path)
 	if s is AudioStreamOggVorbis: s.loop = true
 	nu.stream = s; nu.volume_db = -60.0; nu.play()
-	create_tween().tween_property(nu, "volume_db", MUSIC_DB, fade)
+	create_tween().tween_property(nu, "volume_db", MUSIC_DB + float(MUSIC_TRIM.get(id, 0.0)), fade)
 
 # ------------------------------------------------------------- events
 func _on_hit(ctx: Dictionary) -> void:
 	if not ctx.has("player"): return
 	var a = ctx.get("ability")
 	var heavy := float(ctx.get("damage_mult", 1.0)) > 1.01 or ctx.get("target") is Node and (ctx.target as Node).is_in_group(&"boss")
+	var step := int(ctx.get("combo_step", 1))
 	if a is AbilityDef:
-		heavy = heavy or a.action != &"strike" or int(ctx.get("combo_step", 1)) >= a.combo_steps
-	sfx(&"hit_heavy" if heavy else &"hit_light")
+		heavy = heavy or a.action != &"strike" or step >= a.combo_steps
+	# Combo steps climb in pitch (1.0, 1.06, 1.12...) so a chain reads as building;
+	# the finisher drops low and fat.
+	sfx(&"hit_heavy" if heavy else &"hit_light", 0.0, 0.9 if heavy else 1.0 + 0.06 * (step - 1))
 
 func _on_damaged(ctx: Dictionary) -> void:
 	var t = ctx.get("target")
@@ -108,7 +117,8 @@ func _unhandled_input(e: InputEvent) -> void:
 # ----------------------------------------- state watching (no hooks needed)
 func _process(_d: float) -> void:
 	var player := get_tree().get_first_node_in_group(&"player")
-	music(&"act1_loop" if player else &"hub_loop")
+	var boss := get_tree().get_first_node_in_group(&"boss")
+	music(&"boss_loop" if boss else (&"act1_loop" if player else &"hub_loop"))
 	if player: _watch_player(player)
 	for e in get_tree().get_nodes_in_group(&"enemies"):
 		var w := _w(e)
