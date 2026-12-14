@@ -257,11 +257,12 @@ def boss():
     T.render(os.path.join(OUT, 'boss_loop.wav'), 2.0, 0.25)
 
 
-if len(sys.argv) > 2 and sys.argv[2] == 'boss':
+if __name__ != '__main__':
+    pass
+elif len(sys.argv) > 2 and sys.argv[2] == 'boss':
     boss()
 
 else:
     act1()
     hub()
     boss()
-print('done')

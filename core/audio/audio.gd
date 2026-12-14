@@ -19,7 +19,9 @@ const TUNE := {
 	&"telegraph": [-7.0, 0.04, 0.08], &"telegraph_boss": [-3.0, 0.0, 0.3],
 	&"boss_phase": [-2.0, 0.0, 1.0], &"ichor": [-12.0, 0.05, 0.05],
 	&"ui_move": [-10.0, 0.04, 0.03], &"ui_select": [-6.0, 0.02, 0.05],
-	&"ui_back": [-8.0, 0.02, 0.05],
+	&"ui_back": [-8.0, 0.02, 0.05], &"creature_step": [-8.0, 0.08, 0.12],
+	&"plague_rat_squeak": [-6.0, 0.15, 0.15], &"imp_slash": [-3.0, 0.1, 0.05],
+	&"orlok_claw": [0.0, 0.06, 0.05],
 }
 const MUSIC_DB := -9.0
 const MUSIC_TRIM := {&"boss_loop": -3.0}  ## per-track level match (dB)
@@ -32,7 +34,9 @@ var _music_a: AudioStreamPlayer
 var _music_b: AudioStreamPlayer
 var _music_cur: AudioStreamPlayer
 var _music_id: StringName = &""
-var _watch := {}        # instance_id -> {telegraph, dash, swing, held, slam}
+var _watch := {}        # instance_id -> {telegraph, dash, swing, held, slam, step}
+var _area_cache := {}  # biome -> music id
+var _loops := {}        # key -> AudioStreamPlayer (looping SFX like bride_tether)
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -87,6 +91,21 @@ func music(id: StringName, fade: float = 1.5) -> void:
 	nu.stream = s; nu.volume_db = -60.0; nu.play()
 	create_tween().tween_property(nu, "volume_db", MUSIC_DB + float(MUSIC_TRIM.get(id, 0.0)), fade)
 
+## Looping SFX (e.g. Audio.loop_start(&"bride_tether", self) ... loop_stop(self)).
+func loop_start(id: StringName, key: Object, volume_db: float = 0.0) -> void:
+	loop_stop(key)
+	var vars := _streams(id)
+	if vars.is_empty(): return
+	var p := AudioStreamPlayer.new(); p.bus = &"SFX"; add_child(p)
+	var s: AudioStream = vars[0]
+	if s is AudioStreamOggVorbis: s.loop = true
+	p.stream = s; p.volume_db = float(TUNE.get(id, [0.0])[0]) + volume_db; p.play()
+	_loops[key.get_instance_id()] = p
+
+func loop_stop(key: Object) -> void:
+	var p: AudioStreamPlayer = _loops.get(key.get_instance_id())
+	if p: p.queue_free(); _loops.erase(key.get_instance_id())
+
 # ------------------------------------------------------------- events
 func _on_hit(ctx: Dictionary) -> void:
 	if not ctx.has("player"): return
@@ -118,7 +137,7 @@ func _unhandled_input(e: InputEvent) -> void:
 func _process(_d: float) -> void:
 	var player := get_tree().get_first_node_in_group(&"player")
 	var boss := get_tree().get_first_node_in_group(&"boss")
-	music(&"boss_loop" if boss else (&"act1_loop" if player else &"hub_loop"))
+	music(&"boss_loop" if boss else (_area_music(player) if player else &"hub_loop"))
 	if player: _watch_player(player)
 	for e in get_tree().get_nodes_in_group(&"enemies"):
 		var w := _w(e)
@@ -137,7 +156,25 @@ func _watch_player(p: Node) -> void:
 	if held and not w.get("held", false): sfx(&"grab")
 	var slams: int = int(_num(p.get("slam_count")))
 	if slams > int(w.get("slam", slams)): sfx(&"slam")
+	var moving: bool = p is CharacterBody2D and (p as CharacterBody2D).velocity.length() > 40.0
+	var step_t: float = float(w.get("step", 0.0)) - get_process_delta_time()
+	if moving and not dash and step_t <= 0.0:
+		sfx(&"creature_step"); step_t = 0.3
+	w["step"] = step_t if moving else 0.0
 	w["dash"] = dash; w["swing"] = swing; w["held"] = held; w["slam"] = slams
+
+## Area music: res://audio/music/<biome>_loop.ogg for the current biome
+## (Game.segment in route acts, else act.biome_id); falls back to act1_loop.
+func _area_music(player: Node) -> StringName:
+	var g := player.get_parent()
+	while g and g.get("act_index") == null: g = g.get_parent()
+	if g == null: return &"act1_loop"
+	var biome := String(g.get("segment")) if g.get("segment") else ""
+	if biome == "" and g.get("act") and g.act.get("biome_id"): biome = String(g.act.biome_id)
+	if not _area_cache.has(biome):
+		var id := StringName(biome + "_loop")
+		_area_cache[biome] = id if biome != "" and ResourceLoader.exists(MUSIC_DIR + String(id) + ".ogg") else &"act1_loop"
+	return _area_cache[biome]
 
 func _w(n: Node) -> Dictionary:
 	var k := n.get_instance_id()
