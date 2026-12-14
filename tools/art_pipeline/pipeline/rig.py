@@ -14,8 +14,8 @@ def reset():
     sc.render.engine = "CYCLES"; sc.cycles.device = "CPU"
     sc.cycles.samples = CFG["samples"]; sc.cycles.use_denoising = False
     sc.render.film_transparent = True
-    s = CFG["frame"] * CFG["supersample"]
-    sc.render.resolution_x = sc.render.resolution_y = s
+    fw, fh = CFG.get("frame_wh", (CFG["frame"], CFG["frame"]))
+    sc.render.resolution_x = fw * CFG["supersample"]; sc.render.resolution_y = fh * CFG["supersample"]
     sc.render.image_settings.file_format = "PNG"; sc.render.image_settings.color_mode = "RGBA"
     sc.view_settings.view_transform = "AgX"; sc.view_settings.look = "AgX - Medium High Contrast"
     w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True
@@ -26,9 +26,10 @@ def reset():
 
 def _camera(sc):
     cd = bpy.data.cameras.new("cam"); cd.type = "ORTHO"
-    cd.ortho_scale = CFG["frame"] / CFG["ppm"]
-    px, py = CFG["pivot"]; f = CFG["frame"]
-    cd.shift_x = (f / 2 - px) / f; cd.shift_y = (py - f / 2) / f
+    fw, fh = CFG.get("frame_wh", (CFG["frame"], CFG["frame"])); f = max(fw, fh)
+    cd.ortho_scale = f / CFG["ppm"]
+    px, py = CFG["pivot"]
+    cd.shift_x = (fw / 2 - px) / f; cd.shift_y = (py - fh / 2) / f
     cam = bpy.data.objects.new("cam", cd); sc.collection.objects.link(cam); sc.camera = cam
     e = math.radians(CFG["elev"]); d = 30
     cam.location = (d * math.cos(e) * 0.7071, -d * math.cos(e) * 0.7071, d * math.sin(e))

@@ -1,0 +1,285 @@
+{
+ "biome": "ingolstadt",
+ "tile_px": [
+  128,
+  64
+ ],
+ "note": "pivot = pixel of the tile centre on the ground; nw = left back edge, ne = right back edge",
+ "tiles": {
+  "floor_a": {
+   "kind": "floor",
+   "size": [
+    128,
+    72
+   ],
+   "pivot": [
+    64,
+    36
+   ]
+  },
+  "floor_b": {
+   "kind": "floor",
+   "size": [
+    128,
+    72
+   ],
+   "pivot": [
+    64,
+    36
+   ]
+  },
+  "floor_blood": {
+   "kind": "floor",
+   "size": [
+    128,
+    72
+   ],
+   "pivot": [
+    64,
+    36
+   ]
+  },
+  "floor_cracked": {
+   "kind": "floor",
+   "size": [
+    128,
+    72
+   ],
+   "pivot": [
+    64,
+    36
+   ]
+  },
+  "floor_grate": {
+   "kind": "floor",
+   "size": [
+    128,
+    72
+   ],
+   "pivot": [
+    64,
+    36
+   ]
+  },
+  "corner_n": {
+   "kind": "wall",
+   "size": [
+    128,
+    200
+   ],
+   "pivot": [
+    64,
+    164
+   ]
+  },
+  "niche_ne": {
+   "kind": "wall",
+   "size": [
+    128,
+    200
+   ],
+   "pivot": [
+    64,
+    164
+   ]
+  },
+  "niche_nw": {
+   "kind": "wall",
+   "size": [
+    128,
+    200
+   ],
+   "pivot": [
+    64,
+    164
+   ]
+  },
+  "pillar": {
+   "kind": "prop",
+   "size": [
+    128,
+    200
+   ],
+   "pivot": [
+    64,
+    164
+   ]
+  },
+  "torch_ne": {
+   "kind": "wall",
+   "size": [
+    128,
+    200
+   ],
+   "pivot": [
+    64,
+    164
+   ]
+  },
+  "torch_nw": {
+   "kind": "wall",
+   "size": [
+    128,
+    200
+   ],
+   "pivot": [
+    64,
+    164
+   ]
+  },
+  "wall_ne": {
+   "kind": "wall",
+   "size": [
+    128,
+    200
+   ],
+   "pivot": [
+    64,
+    164
+   ]
+  },
+  "wall_nw": {
+   "kind": "wall",
+   "size": [
+    128,
+    200
+   ],
+   "pivot": [
+    64,
+    164
+   ]
+  },
+  "cage": {
+   "kind": "prop",
+   "size": [
+    128,
+    200
+   ],
+   "pivot": [
+    64,
+    164
+   ]
+  },
+  "candles": {
+   "kind": "prop",
+   "size": [
+    128,
+    200
+   ],
+   "pivot": [
+    64,
+    164
+   ]
+  },
+  "chasm_edge_ne": {
+   "kind": "floor",
+   "size": [
+    128,
+    200
+   ],
+   "pivot": [
+    64,
+    164
+   ]
+  },
+  "chasm_edge_nw": {
+   "kind": "floor",
+   "size": [
+    128,
+    200
+   ],
+   "pivot": [
+    64,
+    164
+   ]
+  },
+  "corner_inner": {
+   "kind": "wall",
+   "size": [
+    128,
+    200
+   ],
+   "pivot": [
+    64,
+    164
+   ]
+  },
+  "corner_outer": {
+   "kind": "wall",
+   "size": [
+    128,
+    200
+   ],
+   "pivot": [
+    64,
+    164
+   ]
+  },
+  "door_ne": {
+   "kind": "wall",
+   "size": [
+    128,
+    200
+   ],
+   "pivot": [
+    64,
+    164
+   ]
+  },
+  "door_nw": {
+   "kind": "wall",
+   "size": [
+    128,
+    200
+   ],
+   "pivot": [
+    64,
+    164
+   ]
+  },
+  "gravestone_a": {
+   "kind": "prop",
+   "size": [
+    128,
+    200
+   ],
+   "pivot": [
+    64,
+    164
+   ]
+  },
+  "gravestone_b": {
+   "kind": "prop",
+   "size": [
+    128,
+    200
+   ],
+   "pivot": [
+    64,
+    164
+   ]
+  },
+  "slab_table": {
+   "kind": "prop",
+   "size": [
+    128,
+    200
+   ],
+   "pivot": [
+    64,
+    164
+   ]
+  },
+  "tesla_coil": {
+   "kind": "prop",
+   "size": [
+    128,
+    200
+   ],
+   "pivot": [
+    64,
+    164
+   ]
+  }
+ }
+}

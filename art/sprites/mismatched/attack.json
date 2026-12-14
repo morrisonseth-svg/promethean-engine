@@ -1,0 +1,25 @@
+{
+ "id": "mismatched",
+ "anim": "attack",
+ "frame_w": 128,
+ "frame_h": 128,
+ "frames": 12,
+ "fps": 14,
+ "loop": false,
+ "pivot": [
+  64,
+  112
+ ],
+ "directions": [
+  "S",
+  "SW",
+  "W",
+  "NW",
+  "N",
+  "NE",
+  "E",
+  "SE"
+ ],
+ "hit_frame": 9,
+ "ppm": 40.0
+}

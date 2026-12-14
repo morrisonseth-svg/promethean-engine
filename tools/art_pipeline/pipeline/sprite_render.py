@@ -16,6 +16,8 @@ only_dirs = argv[argv.index("--dirs") + 1].split(",") if "--dirs" in argv else N
 max_frames = int(argv[argv.index("--frames") + 1]) if "--frames" in argv else None
 
 mod = importlib.import_module(asset_id)
+if "frame_wh" in mod.SPEC: rig.CFG["frame_wh"] = tuple(mod.SPEC["frame_wh"])
+if "pivot" in mod.SPEC: rig.CFG["pivot"] = tuple(mod.SPEC["pivot"])
 sc = rig.reset()
 r = mod.build()
 spec = mod.SPEC
@@ -32,7 +34,7 @@ for name, a in spec["anims"].items():
             getattr(mod, "pose_" + name)(r, f / a["frames"])
             sc.render.filepath = os.path.join(d, "%s_%02d.png" % (dn, f))
             bpy.ops.render.render(write_still=True)
-meta = dict(id=asset_id, frame=rig.CFG["frame"], pivot=rig.CFG["pivot"], ppm=rig.CFG["ppm"],
+meta = dict(id=asset_id, frame=rig.CFG["frame"], frame_wh=rig.CFG.get("frame_wh", (rig.CFG["frame"],) * 2), pivot=rig.CFG["pivot"], ppm=rig.CFG["ppm"],
             supersample=rig.CFG["supersample"], directions=dirs, anims=spec["anims"])
 json.dump(meta, open(os.path.join(out, asset_id, "spec.json"), "w"), indent=1)
 print("RENDERED", asset_id)

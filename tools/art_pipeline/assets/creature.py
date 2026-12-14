@@ -4,7 +4,13 @@ import bpy, math, rig, mhrig
 from rig import sin
 SPEC = dict(anims={"idle": dict(frames=8, fps=8, loop=True),
                    "walk": dict(frames=8, fps=12, loop=True),
-                   "attack": dict(frames=10, fps=18, loop=False, hit_frame=4)})
+                   "attack": dict(frames=10, fps=18, loop=False, hit_frame=4),
+                   "lunge": dict(frames=6, fps=16, loop=True),
+                   "grab": dict(frames=8, fps=14, loop=False, hit_frame=3),
+                   "throw": dict(frames=8, fps=14, loop=False, hit_frame=5),
+                   "discharge": dict(frames=8, fps=14, loop=False, hit_frame=4),
+                   "hit": dict(frames=4, fps=14, loop=False),
+                   "death": dict(frames=10, fps=12, loop=False)})
 HEIGHT = 2.4
 
 def _shell(src, name, mat, push, keep_groups=None, min_w=0.5, solid=0.0, open_front=None, face_open=False):
@@ -143,7 +149,7 @@ def _bone_obj(o, arm, bone):
     mw = o.matrix_world.copy(); o.parent = arm; o.parent_type = "BONE"; o.parent_bone = bone
     bpy.context.view_layer.update(); o.matrix_world = mw
 
-def _hair(arm, hair, body, tied=False):
+def _hair(arm, hair, body, tied=False, length=(1.5, 2.0), wild=0.0, under=True):
     """Long lank black hair as ~70 tapered strands from the scalp (novel: 'hair of a lustrous black, and flowing')."""
     import random
     from mathutils import Vector
@@ -163,17 +169,18 @@ def _hair(arm, hair, body, tied=False):
     o.modifiers.new("arm", "ARMATURE").object = arm; d = o.modifiers.new("push", "DISPLACE"); d.strength = 0.07
     o.modifiers.new("sol", "SOLIDIFY").thickness = 0.04
     # solid underlayer so gaps between strands read as hair mass, not stripes
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, location=(0, cy + 0.32 * H, zlo + 0.25 * H))
-    u = bpy.context.active_object; u.scale = (0.42 * H, 0.2 * H, 0.62 * H); u.rotation_euler = (0.2, 0, 0)
-    u.data.materials.append(hair); bpy.ops.object.shade_smooth(); _bone_obj(u, arm, "head")
+    if under:
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, location=(0, cy + 0.32 * H, zlo + 0.25 * H))
+        u = bpy.context.active_object; u.scale = (0.42 * H, 0.2 * H, 0.62 * H); u.rotation_euler = (0.2, 0, 0)
+        u.data.materials.append(hair); bpy.ops.object.shade_smooth(); _bone_obj(u, arm, "head")
     roots = [v for v in scalp if v.co.y > cy - 0.05 * H] or scalp
     for v in random.sample(roots, min(120, len(roots))):
         p0 = v.co + v.normal * 0.06; out = Vector((v.normal.x, max(v.normal.y, 0.15), 0)).normalized() * 0.6
-        L = H * (random.uniform(1.5, 2.0) if not tied else 0.5)
+        L = H * (random.uniform(*length) if not tied else 0.5)
         if tied:  # swept back to a tail at the nape
             pts = [p0, p0 + Vector((0, 0.25 * H, 0.02 * H)), Vector((0, cy + 0.5 * H, zlo + 0.45 * H)), Vector((0, cy + 0.62 * H, zlo - 0.25 * H))]
         else:
-            pts = [p0, p0 + out * 0.18 * H + Vector((0, 0, 0.03 * H)), p0 + out * 0.3 * H - Vector((0, 0, 0.35 * L)), p0 + out * 0.36 * H - Vector((0, 0, L))]
+            pts = [p0, p0 + out * 0.18 * H + Vector((0, 0, 0.03 * H)), p0 + out * 0.3 * H - Vector((0, 0, 0.35 * L)), p0 + out * (0.36 + wild * random.uniform(0.3, 1.2)) * H - Vector((0, 0, L)) + Vector((random.uniform(-1, 1), random.uniform(-1, 1), 0.6)) * wild * 0.4 * H]
         cu = bpy.data.curves.new("strand", "CURVE"); cu.dimensions = "3D"; cu.extrude = 0.16; cu.bevel_depth = 0.035; cu.bevel_resolution = 1; cu.twist_mode = "MINIMUM"
         sp = cu.splines.new("NURBS"); sp.points.add(len(pts) - 1); sp.use_endpoint_u = True; sp.order_u = 3
         for i, q in enumerate(pts): sp.points[i].co = (q.x, q.y, q.z, 1); sp.points[i].radius = 1.0 - 0.75 * i / (len(pts) - 1)
@@ -222,3 +229,58 @@ def pose_attack(r, t):
     r.r("ua_l", x=-50 + 20 * s, y=-10); r.r("fa_l", x=-110 + 10 * s)                                     # lead hand guards
     r.r("th_l", x=-24 - 14 * s); r.r("sn_l", x=20 + 6 * s); r.r("th_r", x=10 + 14 * s); r.r("sn_r", x=14)
     r.r("ft_r", x=-12 * s); r.t("hips", y=-0.18 * s, z=-0.06 - 0.03 * s); r.r("head", x=6 * s)
+
+def _ease(a): a = min(1, max(0, a)); return a * a * (3 - 2 * a)
+
+def pose_lunge(r, t):
+    """Shoulder-first charge: deep forward lean, driving legs, lead shoulder and fist forward (loops while dashing)."""
+    s1 = sin(t)
+    r.r("hips", z=-12); r.r("spine", x=18); r.r("chest", x=16, z=-14); r.r("head", x=-26); r.t("hips", z=-0.14 - 0.04 * abs(s1))
+    for sd, sg in (("l", 1), ("r", -1)):
+        sw = sg * s1
+        r.r("th_" + sd, x=-38 * sw - 12); r.r("sn_" + sd, x=max(0, 60 * sin(t, 1, 0.25 if sg > 0 else 0.75)) + 15)
+    r.r("ua_l", x=-60, y=-15); r.r("fa_l", x=-40); r.r("ua_r", x=30, y=10); r.r("fa_r", x=-70)
+
+def pose_grab(r, t):
+    """Lunge-reach with both hands, clamp on (frame 3), haul the victim up to chest height."""
+    reach = _ease(t / 0.35) if t < 0.35 else 1 - 0.6 * _ease((t - 0.35) / 0.65)
+    lift = _ease((t - 0.35) / 0.65)
+    r.r("chest", x=10 + 20 * reach - 12 * lift); r.r("hips", x=8 * reach); r.r("head", x=-8 * reach)
+    r.r("th_l", x=-30 * reach); r.r("sn_l", x=25 * reach); r.r("th_r", x=10 * reach); r.r("sn_r", x=15)
+    r.t("hips", z=-0.08 * reach, y=-0.12 * reach)
+    for sd, sx in (("l", 1), ("r", -1)):
+        r.r("ua_" + sd, x=-75 * reach - 15 * lift, y=sx * -12); r.r("fa_" + sd, x=-15 - 60 * lift)
+
+def pose_throw(r, t):
+    """Two-handed heave: hoist over the right shoulder, twist, hurl forward (release on frame 5)."""
+    w = _ease(t / 0.5) if t < 0.5 else 0; s = _ease((t - 0.5) / 0.2) if t >= 0.5 else 0
+    if t > 0.7: s = 1 - 0.7 * _ease((t - 0.7) / 0.3)
+    r.r("hips", z=20 * w - 25 * s); r.r("chest", x=-12 * w + 28 * s, z=20 * w - 25 * s); r.r("head", x=6 * s)
+    for sd in "lr":
+        r.r("ua_" + sd, x=-160 * w - 70 * s, y=(-20 if sd == "l" else 10) * w); r.r("fa_" + sd, x=-60 * w - 10 * s)
+    r.r("th_l", x=-28 * s); r.r("sn_l", x=20 * s); r.r("th_r", x=8 * w + 12 * s); r.r("sn_r", x=10 + 10 * w)
+    r.t("hips", z=-0.05 * w - 0.08 * s, y=-0.12 * s)
+
+def pose_hit(r, t):
+    """Flinch: snapped back at the chest and head, arms jolted, then settle."""
+    k = [0.0, 1.0, 0.6, 0.2][min(3, int(t * 4))]
+    r.r("chest", x=-16 * k, z=6 * k); r.r("head", x=-24 * k, z=-10 * k); r.r("hips", x=-5 * k); r.t("hips", y=0.06 * k, z=-0.03 * k)
+    r.r("ua_l", x=10 * k, y=20 * k); r.r("fa_l", x=-30 * k); r.r("ua_r", x=15 * k, y=-25 * k); r.r("fa_r", x=-20 * k)
+    r.r("th_l", x=-8 * k); r.r("sn_l", x=12 * k)
+
+def pose_death(r, t):
+    """Knees give out, he drops to kneel, then pitches forward face-down. Last frame holds as the corpse."""
+    a = _ease(t / 0.4); b = _ease((t - 0.4) / 0.5)
+    r.r("hips", x=68 * b, z=8 * a); r.t("hips", z=-0.55 * a - 0.35 * b, y=0.3 * a + 0.1 * b)
+    r.r("chest", x=-10 * a + 15 * b); r.r("head", x=20 * a - 45 * b, z=15 * a)
+    for sd, sx in (("l", 1), ("r", -1)):
+        r.r("th_" + sd, x=-15 * a - 75 * b, y=sx * 8 * a); r.r("sn_" + sd, x=100 * a + 30 * b); r.r("ft_" + sd, x=30 * a)
+        r.r("ua_" + sd, x=20 * a - 95 * b, y=sx * (-10 * a - 35 * b)); r.r("fa_" + sd, x=-20 * a - 20 * b)
+
+def pose_discharge(r, t):
+    """Galvanic burst: crouch and gather, then explode upright, arms flung wide, head back (release on frame 4)."""
+    g = _ease(t / 0.4) * (1 - _ease((t - 0.4) / 0.12)); b = _ease((t - 0.4) / 0.12) * (1 - 0.7 * _ease((t - 0.65) / 0.35))
+    r.t("hips", z=-0.2 * g + 0.03 * b); r.r("chest", x=25 * g - 15 * b); r.r("head", x=15 * g - 30 * b)
+    for sd, sx in (("l", 1), ("r", -1)):
+        r.r("ua_" + sd, x=-30 * g - 20 * b, y=sx * (-20 * g + 85 * b)); r.r("fa_" + sd, x=-90 * g - 10 * b)
+        r.r("th_" + sd, x=-40 * g, y=sx * (6 * g + 12 * b)); r.r("sn_" + sd, x=60 * g)

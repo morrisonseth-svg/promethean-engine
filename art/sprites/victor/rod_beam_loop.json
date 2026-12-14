@@ -1,0 +1,25 @@
+{
+ "id": "victor",
+ "anim": "rod_beam_loop",
+ "frame_w": 128,
+ "frame_h": 128,
+ "frames": 6,
+ "fps": 12,
+ "loop": true,
+ "pivot": [
+  64,
+  112
+ ],
+ "directions": [
+  "S",
+  "SW",
+  "W",
+  "NW",
+  "N",
+  "NE",
+  "E",
+  "SE"
+ ],
+ "hit_frame": null,
+ "ppm": 40.0
+}

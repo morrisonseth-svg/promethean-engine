@@ -6,6 +6,7 @@ class_name SpriteLoader
 const DIRS := ["S", "SW", "W", "NW", "N", "NE", "E", "SE"]
 const ROOT := "res://art/sprites/"
 static var _cache := {}
+static var _pivots := {}
 
 ## Returns SpriteFrames for an asset id (folder name under res://art/sprites/).
 static func frames_for(id: String) -> SpriteFrames:
@@ -22,6 +23,7 @@ static func frames_for(id: String) -> SpriteFrames:
 			continue
 		var meta: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ROOT + id + "/" + f))
 		var tex: Texture2D = load(ROOT + id + "/" + meta.anim + ".png")
+		_pivots[id] = Vector2(float(meta.frame_w) / 2.0 - float(meta.pivot[0]), float(meta.frame_h) / 2.0 - float(meta.pivot[1]))
 		var w := int(meta.frame_w)
 		var h := int(meta.frame_h)
 		for r in meta.directions.size():
@@ -39,7 +41,9 @@ static func frames_for(id: String) -> SpriteFrames:
 
 ## Offset that puts the sprite's feet pivot on the node origin (AnimatedSprite2D is centered).
 static func pivot_offset(id: String) -> Vector2:
-	return Vector2(0, -48)  # frame 128x128, pivot (64,112)
+	if not _pivots.has(id):
+		frames_for(id)
+	return _pivots.get(id, Vector2(0, -48))
 
 ## Screen-space vector to one of the 8 direction names.
 static func dir_name(v: Vector2) -> String:

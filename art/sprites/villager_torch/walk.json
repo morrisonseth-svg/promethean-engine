@@ -1,0 +1,25 @@
+{
+ "id": "villager_torch",
+ "anim": "walk",
+ "frame_w": 128,
+ "frame_h": 128,
+ "frames": 8,
+ "fps": 11,
+ "loop": true,
+ "pivot": [
+  64,
+  112
+ ],
+ "directions": [
+  "S",
+  "SW",
+  "W",
+  "NW",
+  "N",
+  "NE",
+  "E",
+  "SE"
+ ],
+ "hit_frame": null,
+ "ppm": 40.0
+}

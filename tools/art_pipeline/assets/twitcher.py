@@ -4,7 +4,9 @@ import rig, _humanoid as H, random
 from rig import sin
 SPEC = dict(anims={"idle": dict(frames=8, fps=10, loop=True),
                    "walk": dict(frames=8, fps=12, loop=True),
-                   "attack": dict(frames=8, fps=14, loop=False, hit_frame=4)})
+                   "attack": dict(frames=8, fps=14, loop=False, hit_frame=4),
+                   "lurch": dict(frames=6, fps=16, loop=False),
+                   "hit": dict(frames=4, fps=14, loop=False), "death": dict(frames=10, fps=12, loop=False)})
 def build():
     """Built on the CC0 MakeHuman base: starved, hunched, bald, one over-long grafted left arm, rag breeches."""
     import bpy, mhrig, creature as C
@@ -66,3 +68,11 @@ def pose_attack(r, t):
     r.r("head", z=30 * _jerk(t, 8, 9))
     for s in "lr": r.r("th_" + s, x=-25 - 15 * hit); r.r("sn_" + s, x=35)
     r.t("hips", z=-0.1, y=-0.15 * hit)
+
+from _enemy import pose_hit, pose_death
+
+def pose_lurch(r, t):  # spasmodic forward lunge-burst
+    k = min(1, t / 0.35) if t < 0.6 else max(0, 1 - (t - 0.6) / 0.4)
+    r.r("chest", x=25 * k, z=15 * _jerk(t, 6, 11)); r.r("head", x=-25 * k, z=30 * _jerk(t, 6, 12))
+    r.r("ua_l", x=-90 * k, y=10); r.r("fa_l", x=-20); r.r("ua_r", x=40 * k, y=-15); r.r("fa_r", x=-70)
+    r.r("th_l", x=-50 * k); r.r("sn_l", x=30 * k); r.r("th_r", x=25 * k); r.r("sn_r", x=40 * k); r.t("hips", z=-0.12 * k, y=-0.2 * k)
