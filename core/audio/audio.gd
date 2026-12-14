@@ -21,7 +21,24 @@ const TUNE := {
 	&"ui_move": [-10.0, 0.04, 0.03], &"ui_select": [-6.0, 0.02, 0.05],
 	&"ui_back": [-8.0, 0.02, 0.05], &"creature_step": [-8.0, 0.08, 0.12],
 	&"plague_rat_squeak": [-6.0, 0.15, 0.15], &"imp_slash": [-3.0, 0.1, 0.05],
-	&"orlok_claw": [0.0, 0.06, 0.05],
+	&"orlok_claw": [0.0, 0.06, 0.05], &"wolf_howl": [-4.0, 0.08, 6.0],
+}
+## Enemy brain events -> sounds. Key: "<enemy id>:<state or attack>" and, for
+## boss fire/recover states, "<boss id>:<state>:<attack id>". Add rows for new content.
+const ENEMY_SFX := {
+	"drowned_bargeman:hook": &"drowned_bargeman_grapple", "drowned_bargeman:drag": &"drowned_bargeman_drag",
+	"river_wraith:phase": &"river_wraith_phase", "river_wraith:attack": &"river_wraith_strike",
+	"imp:attack": &"imp_slash",
+	"possessed_drinker:recover": &"possessed_drinker_throw", "possessed_drinker:impact": &"bottle_shatter",
+	"wolf:attack": &"wolf_bite", "wolf:flank": &"wolf_howl",
+	"plague_rat:attack": &"plague_rat_bite", "plague_rat:flank": &"plague_rat_squeak",
+	"plague_sailor:attack": &"plague_sailor_miasma",
+	"bone_fence:attack": &"bone_fence",
+	"baba_yaga_hut:fire:stomp": &"baba_yaga_hut_stomp", "baba_yaga_hut:fire:hop": &"baba_yaga_hut_hop",
+	"baba_yaga_hut:recover:hop": &"baba_yaga_hut_land", "baba_yaga_hut:fire:witch_fire": &"baba_yaga_witch_fire",
+	"count_orlok:fire:claw": &"orlok_claw", "count_orlok:fire:shadow_step": &"orlok_shadowstep",
+	"count_orlok:fire:rats": &"orlok_rat_summon", "count_orlok:staggered": &"orlok_hiss",
+	"bride:fire:arc_burst": &"bride_shriek", "bride:fire:spark_beam": &"discharge",
 }
 const MUSIC_DB := -9.0
 const MUSIC_TRIM := {&"boss_loop": -3.0}  ## per-track level match (dB)
@@ -101,10 +118,32 @@ func loop_start(id: StringName, key: Object, volume_db: float = 0.0) -> void:
 	if s is AudioStreamOggVorbis: s.loop = true
 	p.stream = s; p.volume_db = float(TUNE.get(id, [0.0])[0]) + volume_db; p.play()
 	_loops[key.get_instance_id()] = p
+	if key is Node and not (key as Node).tree_exiting.is_connected(loop_stop.bind(key)):
+		(key as Node).tree_exiting.connect(loop_stop.bind(key), CONNECT_ONE_SHOT)
 
 func loop_stop(key: Object) -> void:
 	var p: AudioStreamPlayer = _loops.get(key.get_instance_id())
 	if p: p.queue_free(); _loops.erase(key.get_instance_id())
+
+func sfx_later(id: StringName, delay: float) -> void:
+	get_tree().create_timer(delay).timeout.connect(sfx.bind(id))
+
+## Called by EnemyBrain.change_state, Enemy.try_attack ("attack") and thrown
+## projectiles ("impact"). Looks the sound up in ENEMY_SFX.
+func enemy_event(brain, ev: StringName) -> void:
+	var e = brain.enemy if brain else null
+	if e == null or not is_instance_valid(e) or e.def == null: return
+	var id := String(e.def.id)
+	if id == "victor_orkney":  # rod channelled into the Bride: hum while it lasts
+		if ev == &"channel": loop_start(&"bride_tether", e); sfx(&"victor_rod_channel")
+		else: loop_stop(e)
+	if id == "bride" and brain.get("partner_lost") and not _w(e).get("berserk", false):
+		_w(e)["berserk"] = true; sfx(&"bride_berserk")
+	var atk = brain.get("attack")
+	var s = null
+	if atk and (ev == &"fire" or ev == &"recover"): s = ENEMY_SFX.get("%s:%s:%s" % [id, ev, atk.id])
+	if s == null: s = ENEMY_SFX.get("%s:%s" % [id, ev])
+	if s: sfx(s)
 
 # ------------------------------------------------------------- events
 func _on_hit(ctx: Dictionary) -> void:
